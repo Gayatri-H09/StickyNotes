@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sticky Notes</title>
+<style>
+  body {
+    font-family: system-ui, sans-serif;
+    margin: 0;
+    background: #f7f7f7;
+    overflow: hidden;
+  }
+  header {
+    background: #ffd54f;
+    padding: 1rem;
+    text-align: center;
+    font-weight: bold;
+    font-size: 1.5rem;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+  }
+  #addNoteBtn {
+    background: #ffb300;
+    border: none;
+    padding: 0.5rem 1rem;
+    font-size: 1rem;
+    border-radius: 8px;
+    cursor: pointer;
+    color: #333;
+    transition: background 0.2s;
+  }
+  #addNoteBtn:hover {
+    background: #ffa000;
+  }
+  #board {
+    position: relative;
+    width: 100%;
+    height: calc(100vh - 80px);
+    overflow: auto;
+  }
+  .note {
+    position: absolute;
+    width: 200px;
+    min-height: 150px;
+    background: #fff59d;
+    border-radius: 8px;
+    padding: 10px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    cursor: move;
+    resize: both;
+    overflow: auto;
+  }
+  .note textarea {
+    width: 100%;
+    height: 100%;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 1rem;
+    resize: none;
+    outline: none;
+  }
+  .delete {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    background: #f44336;
+    border: none;
+    color: white;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    padding: 2px 6px;
+  }
+</style>
+</head>
+<body>
+  <header>
+    Sticky Notes
+    <button id="addNoteBtn">＋ Add Note</button>
+  </header>
+  <div id="board"></div>
+
+  <script>
+    const board = document.getElementById('board');
+    const addNoteBtn = document.getElementById('addNoteBtn');
+
+    function saveNotes() {
+      const notes = Array.from(document.querySelectorAll('.note')).map(note => ({
+        id: note.dataset.id,
+        content: note.querySelector('textarea').value,
+        x: note.style.left,
+        y: note.style.top,
+        width: note.style.width,
+        height: note.style.height
+      }));
+      localStorage.setItem('stickyNotes', JSON.stringify(notes));
+    }
+
+    function loadNotes() {
+      const saved = JSON.parse(localStorage.getItem('stickyNotes') || '[]');
+      saved.forEach(data => createNote(data));
+    }
+
+    function createNote(data = {}) {
+      const note = document.createElement('div');
+      note.className = 'note';
+      note.dataset.id = data.id || Date.now();
+      note.style.left = data.x || `${Math.random() * (window.innerWidth - 220)}px`;
+      note.style.top = data.y || `${Math.random() * (window.innerHeight - 220)}px`;
+      note.style.width = data.width || '200px';
+      note.style.height = data.height || '150px';
+      note.innerHTML = `
+        <button class="delete">✕</button>
+        <textarea>${data.content || ''}</textarea>
+      `;
+      board.appendChild(note);
+
+      const textarea = note.querySelector('textarea');
+      const delBtn = note.querySelector('.delete');
+
+      textarea.addEventListener('input', saveNotes);
+      delBtn.addEventListener('click', () => {
+        note.remove();
+        saveNotes();
+      });
+
+      // Dragging
+      note.addEventListener('mousedown', dragMouseDown);
+      function dragMouseDown(e) {
+        if (e.target.tagName === 'TEXTAREA' || e.target.classList.contains('delete')) return;
+        e.preventDefault();
+        let shiftX = e.clientX - note.getBoundingClientRect().left;
+        let shiftY = e.clientY - note.getBoundingClientRect().top;
+
+        function onMouseMove(e) {
+          note.style.left = e.pageX - shiftX + 'px';
+          note.style.top = e.pageY - shiftY + 'px';
+        }
+        document.addEventListener('mousemove', onMouseMove);
+        document.addEventListener('mouseup', () => {
+          document.removeEventListener('mousemove', onMouseMove);
+          saveNotes();
+        }, { once: true });
+      }
+
+      note.addEventListener('mouseup', saveNotes);
+      note.addEventListener('resize', saveNotes);
+    }
+
+    addNoteBtn.addEventListener('click', () => {
+      createNote();
+      saveNotes();
+    });
+
+    loadNotes();
+  </script>
+</body>
+</html>
